@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: MIT-0
+---
+# defaults file for roles/phoenix_nginx
+phoenix_nginx_listen_port: 443
+phoenix_nginx_config_path: /etc/nginx/nginx.conf

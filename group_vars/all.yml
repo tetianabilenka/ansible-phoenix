@@ -1,0 +1,12 @@
+---
+project_name: Phoenix
+db_port: 5432
+
+# Task 6.1  -Security hardering
+
+security_ssh_port: 22
+security_ssh_password_authentication: "no"
+security_ssh_permit_root_login: "no"
+security_fail2ban_enabled: true
+security_autoupdate_enabled: false
+security_autoupdate_reboot: "false"

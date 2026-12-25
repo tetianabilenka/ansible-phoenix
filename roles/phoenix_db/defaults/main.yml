@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MIT-0
+---
+# defaults file for roles/phoenix_db
+phoenix_db_postgres_version: '15'
+phoenix_db_postgres_service_name: postgresql
+phoenix_db_postgres_listen_addresses: '*'
+phoenix_db_postgres_allowed_network: '192.168.0.0/24'
+phoenix_db_postgres_config_dir: "/etc/postgresql/{{ phoenix_db_postgres_version }}/main"

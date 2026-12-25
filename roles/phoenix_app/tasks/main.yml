@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: MIT-0
+---
+# tasks file for roles/phoenix_app
+- name: Create Phoenix configuration directory
+  ansible.builtin.file:
+    path: /etc/phoenix
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+- name: Create dynamic database connection configuration
+  ansible.builtin.copy:
+    dest: /etc/phoenix/db_connection.conf
+    content: |
+      DB_HOST={{ hostvars[groups['dbservers'][0]]['ansible_facts']['default_ipv4']['address'] }}
+      DB_PORT={{ db_port }}
+      DB_NAME={{ hostvars[groups['dbservers'][0]]['db_name'] }}
+    owner: root
+    group: root
+    mode: '0644'
+- name: Create Phoenix microservice system users
+  ansible.builtin.user:
+    name: "{{ item.name }}"
+    uid: "{{ item.id }}"
+    shell: "{{ item.shell }}"
+    system: true
+    create_home: false
+    state: present
+  loop: "{{ phoenix_services }}"
+  loop_control:
+    label: "{{ item.name }}"

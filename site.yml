@@ -1,0 +1,31 @@
+---
+- name: Base Security Setup
+  hosts: all
+  become: true
+  gather_facts: true
+  roles: [geerlingguy.security]
+- name: Manage Phoenix application server status
+  hosts: appservers
+  become: true
+  gather_facts: true
+  roles: [phoenix_facts]
+- name: Configure Phoenix Load Balancer
+  hosts: balancers
+  become: true
+  gather_facts: true
+  roles: [{role: phoenix_nginx, vars: {phoenix_nginx_listen_port: 443}}]
+- name: Configure Phoenix Database Server
+  hosts: dbservers
+  become: true
+  gather_facts: true
+  roles: [phoenix_db]
+- name: Configure Phoenix Application Server
+  hosts: appservers
+  become: true
+  gather_facts: true
+  roles: [phoenix_app]
+- name: Install network tools depending on OS family
+  hosts: production
+  become: true
+  gather_facts: true
+  roles: [network_tools]

@@ -1,0 +1,130 @@
+---
+- name: Rolling Update Phoenix application
+  hosts: appservers
+  become: true
+  serial: 1
+  any_errors_fatal: true
+  gather_facts: true
+  vars:
+    app_version: "v2.0"
+    balancer_host: "{{ groups['balancers'][0] }}"
+    phoenix_nginx_listen_port: 443
+  pre_tasks:
+    - name: Gather custom facts from all app servers
+      ansible.builtin.setup:
+        filter: ansible_local
+      delegate_to: "{{ item }}"
+      delegate_facts: true
+      loop: "{{ groups['appservers'] }}"
+    - name: Check that two app servers are available
+      ansible.builtin.assert:
+        that:
+          - groups['appservers'] | length >= 2
+          - app_version in ['v2.0', 'v_broken']
+    - name: Check that app servers are active
+      ansible.builtin.assert:
+        that:
+          - hostvars[item].ansible_local.phoenix.status == 'active'
+      loop: "{{ groups['appservers'] }}"
+    - name: Set application server to drain
+      ansible.builtin.copy:
+        content: '{"status": "drain"}'
+        dest: /etc/ansible/facts.d/phoenix.fact
+        owner: root
+        group: root
+        mode: '0644'
+    - name: Refresh custom facts
+      ansible.builtin.setup:
+        filter: ansible_local
+    - name: Update Nginx configuration on balancer
+      ansible.builtin.template:
+        src: roles/phoenix_nginx/templates/nginx.conf.j2
+        dest: /etc/nginx/nginx.conf
+        owner: root
+        group: root
+        mode: '0644'
+        validate: "nginx -t -c %s"
+      delegate_to: "{{ balancer_host }}"
+    - name: Reload Nginx on balancer
+      ansible.builtin.systemd_service:
+        name: nginx
+        state: reloaded
+      delegate_to: "{{ balancer_host }}"
+    - name: Wait for connections to drain
+      ansible.builtin.wait_for:
+        timeout: 5
+  tasks:
+    - name: Update application with rollback protection
+      block:
+        - name: Deploy new application version
+          ansible.builtin.copy:
+            src: "artifacts/{{ app_version }}.html"
+            dest: /var/www/html/index.html
+            owner: root
+            group: root
+            mode: '0644'
+        - name: Smoke Test
+          ansible.builtin.uri:
+            url: http://127.0.0.1/index.html
+            status_code: 200
+            return_content: true
+          register: smoke_result
+          failed_when: >
+            smoke_result.status | default(0) != 200 or
+            'Hello from Version 2' not in
+            (smoke_result.content | default(''))
+      rescue:
+        - name: Rollback to Version 1
+          ansible.builtin.copy:
+            src: artifacts/v1.0.html
+            dest: /var/www/html/index.html
+            owner: root
+            group: root
+            mode: '0644'
+        - name: Verify rollback
+          ansible.builtin.uri:
+            url: http://127.0.0.1/index.html
+            status_code: 200
+            return_content: true
+          register: rollback_result
+          failed_when: >
+            rollback_result.status | default(0) != 200 or
+            'Hello from Version 1' not in
+            (rollback_result.content | default(''))
+        - name: Stop deployment and notify engineer
+          ansible.builtin.fail:
+            msg: >
+              Deployment failed on {{ inventory_hostname }}.
+              Rollback to Version 1 completed.
+              Server remains in drain mode.
+              Deployment stopped!
+  post_tasks:
+    - name: Return application server to active
+      ansible.builtin.copy:
+        content: '{"status": "active"}'
+        dest: /etc/ansible/facts.d/phoenix.fact
+        owner: root
+        group: root
+        mode: '0644'
+    - name: Refresh custom facts
+      ansible.builtin.setup:
+        filter: ansible_local
+    - name: Update Nginx configuration on balancer
+      ansible.builtin.template:
+        src: roles/phoenix_nginx/templates/nginx.conf.j2
+        dest: /etc/nginx/nginx.conf
+        owner: root
+        group: root
+        mode: '0644'
+        validate: "nginx -t -c %s"
+      delegate_to: "{{ balancer_host }}"
+    - name: Reload Nginx on balancer
+      ansible.builtin.systemd_service:
+        name: nginx
+        state: reloaded
+      delegate_to: "{{ balancer_host }}"
+    - name: Report successful deployment
+      ansible.builtin.debug:
+        msg: >
+          {{ inventory_hostname }} successfully updated
+          to {{ app_version }} and returned to balancing.

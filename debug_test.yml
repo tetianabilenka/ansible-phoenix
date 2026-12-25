@@ -1,0 +1,16 @@
+---
+- name: Test Ansible interactive debugger
+  hosts: balancers
+  gather_facts: false
+  vars:
+    test_file: artifacts/v1.0.html
+  tasks:
+    - name: Copy application file
+      ansible.builtin.copy:
+        src: artifacts/v1.0.html
+        dest: /tmp/phoenix_debug_test.html
+        mode: "0644"
+      debugger: on_failed
+    - name: Confirm successful execution
+      ansible.builtin.debug:
+        msg: "File copied successfully"

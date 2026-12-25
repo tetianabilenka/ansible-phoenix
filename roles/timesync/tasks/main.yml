@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: MIT-0
+---
+# tasks file for roles/timesync
+- name: Install time synchronization package
+  ansible.builtin.apt:
+    name: "{{ timesync_package }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+- name: Enable and start time synchronization service
+  ansible.builtin.systemd_service:
+    name: "{{ timesync_service }}"
+    state: started
+    enabled: true

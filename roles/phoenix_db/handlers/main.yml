@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: MIT-0
+---
+# handlers file for roles/phoenix_db
+- name: Restart PostgreSQL
+  ansible.builtin.systemd_service:
+    name: "{{ phoenix_db_postgres_service_name }}"
+    state: restarted

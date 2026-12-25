@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: MIT-0
+---
+- name: Test Phoenix Nginx role
+  hosts: localhost
+  remote_user: root
+  roles:
+    - phoenix_nginx

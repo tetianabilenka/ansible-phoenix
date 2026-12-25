@@ -1,0 +1,11 @@
+---
+phoenix_services:
+  - name: phoenix-auth
+    id: 3001
+    shell: /bin/false
+  - name: phoenix-core
+    id: 3002
+    shell: /bin/bash
+  - name: phoenix-worker
+    id: 3003
+    shell: /bin/sh

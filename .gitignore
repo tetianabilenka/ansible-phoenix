@@ -1,0 +1,24 @@
+
+/.vault_pass
+/ansible.log
+/phoenix_dev_key
+*.bak
+*_backup.yml
+# Private keys
+*.key
+*.pem
+id_rsa
+id_ed25519
+# Logs and backups
+*.log
+*.retry
+backup.yml
+# Cache
+.ansible/
+.cache/
+__pycache__/
+# Python environment
+.env
+.venv/
+#External Ansible Galaxy roles
+/roles/geerlingguy.security/

@@ -1,0 +1,22 @@
+---
+- name: Test Phoenix database connection
+  hosts: appservers
+  become: true
+  tasks:
+    - name: Install PostgreSQL Python adapter
+      ansible.builtin.apt:
+        name: python3-psycopg2
+        state: present
+    - name: Test database authentication
+      community.postgresql.postgresql_query:
+        login_host: "{{ hostvars[groups['dbservers'][0]].ansible_host | default(groups['dbservers'][0]) }}"
+        login_port: 5432
+        login_db: "{{ hostvars[groups['dbservers'][0]].db_name }}"
+        login_user: "{{ hostvars[groups['dbservers'][0]].db_user }}"
+        login_password: "{{ hostvars[groups['dbservers'][0]].db_password }}"
+        query: "SELECT 1;"
+      no_log: true
+      changed_when: false
+    - name: Display successful connection
+      ansible.builtin.debug:
+        msg: "Database connection successful"

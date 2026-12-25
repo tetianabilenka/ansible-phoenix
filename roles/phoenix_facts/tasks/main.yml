@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: MIT-0
+---
+# tasks file for roles/phoenix_facts
+- name: Create custom facts directory
+  ansible.builtin.file:
+    path: /etc/ansible/facts.d
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+- name: Determine Phoenix server status
+  ansible.builtin.set_fact:
+    phoenix_facts_status: "{{ target_state | default(ansible_facts.get('ansible_local', {}).get('phoenix', {}).get('status', 'active')) }}"
+- name: Validate Phoenix server status
+  ansible.builtin.assert:
+    that:
+      - phoenix_facts_status in ['active', 'drain']
+    fail_msg: "Phoenix status must be active or drain"
+- name: Create Phoenix custom fact
+  ansible.builtin.copy:
+    content: "{{ {'status': phoenix_facts_status} | to_nice_json }}"
+    dest: /etc/ansible/facts.d/phoenix.fact
+    owner: root
+    group: root
+    mode: '0644'
+- name: Refresh Phoenix custom facts
+  ansible.builtin.setup:
+    filter: ansible_local

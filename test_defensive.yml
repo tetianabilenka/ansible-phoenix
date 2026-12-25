@@ -1,0 +1,12 @@
+---
+- name: Gather application server facts
+  hosts: appservers
+  gather_facts: true
+  tasks: []
+- name: Test defensive Nginx template
+  hosts: balancers
+  gather_facts: false
+  tasks:
+    - name: Render Nginx configuration
+      ansible.builtin.debug:
+        msg: "{{ lookup('ansible.builtin.template', 'templates/nginx.conf.j2') }}"

@@ -1,0 +1,18 @@
+[balancers]
+192.168.0.138 ansible_host=192.168.0.138
+
+[appservers]
+192.168.0.117 ansible_host=192.168.0.117
+
+192.168.0.131 ansible_host=192.168.0.131
+
+[dbservers]
+192.168.0.194 ansible_host=192.168.0.194
+
+[production:children]
+balancers
+appservers
+dbservers
+
+[all:vars]
+ansible_user=deployer

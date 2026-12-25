@@ -1,0 +1,102 @@
+# SPDX-License-Identifier: MIT-0
+---
+# tasks file for roles/phoenix_db
+- name: Install required packages
+  ansible.builtin.apt:
+    name:
+      - ca-certificates
+      - curl
+      - gnupg
+      - acl
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+- name: Create PostgreSQL key directory
+  ansible.builtin.file:
+    path: /usr/share/postgresql-common/pgdg
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+- name: Download PostgreSQL repository key
+  ansible.builtin.get_url:
+    url: https://www.postgresql.org/media/keys/ACCC4CF8.asc
+    dest: /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc
+    mode: '0644'
+- name: Inspect PostgreSQL signing key
+  ansible.builtin.command:
+    cmd: gpg --show-keys --with-colons /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc
+  register: phoenix_db_pgdg_key
+  changed_when: false
+  check_mode: false
+- name: Verify PostgreSQL signing key
+  ansible.builtin.assert:
+    that:
+      - "'B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8' in phoenix_db_pgdg_key.stdout"
+- name: Add official PostgreSQL repository
+  ansible.builtin.apt_repository:
+    repo: >-
+      deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc]
+      https://apt.postgresql.org/pub/repos/apt
+      {{ ansible_facts['distribution_release'] }}-pgdg main
+    filename: pgdg
+    state: present
+    update_cache: true
+- name: Install PostgreSQL and Python adapter
+  ansible.builtin.apt:
+    name:
+      - "postgresql-{{ phoenix_db_postgres_version }}"
+      - python3-psycopg2
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+- name: Enable and start PostgreSQL
+  ansible.builtin.systemd_service:
+    name: "{{ phoenix_db_postgres_service_name }}"
+    state: started
+    enabled: true
+- name: Configure PostgreSQL listen addresses
+  ansible.builtin.lineinfile:
+    path: "{{ phoenix_db_postgres_config_dir }}/postgresql.conf"
+    regexp: '^\s*#?\s*listen_addresses\s*='
+    line: "listen_addresses = '{{ phoenix_db_postgres_listen_addresses }}'"
+    state: present
+  notify: Restart PostgreSQL
+- name: Allow Phoenix database network access
+  community.postgresql.postgresql_pg_hba:
+    dest: "{{ phoenix_db_postgres_config_dir }}/pg_hba.conf"
+    contype: host
+    databases: "{{ db_name }}"
+    users: "{{ db_user }}"
+    source: "{{ phoenix_db_postgres_allowed_network }}"
+    method: scram-sha-256
+    state: present
+  notify: Restart PostgreSQL
+- name: Apply PostgreSQL configuration changes
+  ansible.builtin.meta: flush_handlers
+- name: Create Phoenix database user
+  community.postgresql.postgresql_user:
+    name: "{{ db_user }}"
+    password: "{{ db_password }}"
+    role_attr_flags: LOGIN,NOSUPERUSER,NOCREATEDB,NOCREATEROLE
+    state: present
+    login_db: postgres
+  become: true
+  become_user: postgres
+  no_log: true
+- name: Create Phoenix database
+  community.postgresql.postgresql_db:
+    name: "{{ db_name }}"
+    owner: "{{ db_user }}"
+    state: present
+  become: true
+  become_user: postgres
+- name: Grant database privileges
+  community.postgresql.postgresql_privs:
+    login_db: "{{ db_name }}"
+    type: database
+    privs: ALL
+    roles: "{{ db_user }}"
+    state: present
+  become: true
+  become_user: postgres
